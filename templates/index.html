@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>March Madness EV Dashboard</title>
+    <style>
+        :root {
+            --navy: #0b1f3a;
+            --border: #e5e7eb;
+            --text: #0f172a;
+            --muted: #64748b;
+            --row-alt: #f8fafc;
+            --long-bg: #ecfdf3;
+            --short-bg: #fef2f2;
+            --badge-long: #16a34a;
+            --badge-short: #dc2626;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background-color: #ffffff;
+            margin: 0;
+            color: var(--text);
+        }
+        .header {
+            background: var(--navy);
+            color: #fff;
+            padding: 18px 24px;
+        }
+        .header-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            margin: 0;
+        }
+        .container {
+            padding: 18px 24px 28px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            align-items: center;
+        }
+        input[type="number"] {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        button {
+            padding: 9px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: var(--navy);
+            color: #fff;
+        }
+        button:hover {
+            filter: brightness(1.05);
+        }
+        .summary-bar {
+            margin-top: 14px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #fff;
+            color: var(--text);
+            font-size: 13px;
+        }
+        .summary-item {
+            display: flex;
+            gap: 6px;
+            align-items: baseline;
+        }
+        .summary-label {
+            color: var(--muted);
+        }
+        .summary-value {
+            font-weight: 700;
+        }
+        .table-wrap {
+            margin-top: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            background: #fff;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 14px;
+        }
+        th {
+            background-color: #f1f5f9;
+            text-align: left;
+            font-size: 12px;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            color: #334155;
+        }
+        tbody tr:nth-child(even) {
+            background-color: var(--row-alt);
+        }
+        tbody tr.row-long {
+            background-color: var(--long-bg) !important;
+        }
+        tbody tr.row-short {
+            background-color: var(--short-bg) !important;
+        }
+        td.num, th.num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        td.edge {
+            font-weight: 800;
+        }
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.2px;
+        }
+        .badge-long { background: var(--badge-long); }
+        .badge-short { background: var(--badge-short); }
+        .tier {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            border: 1px solid var(--border);
+            background: #fff;
+        }
+        .tier-max { color: #065f46; border-color: rgba(6, 95, 70, 0.25); }
+        .tier-strong { color: #16a34a; border-color: rgba(22, 163, 74, 0.25); }
+        .tier-medium { color: #f59e0b; border-color: rgba(245, 158, 11, 0.35); }
+        .tier-small { color: #64748b; border-color: rgba(100, 116, 139, 0.35); }
+        .team {
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .sort-button {
+            background: none;
+            border: none;
+            padding: 0;
+            margin: 0;
+            font: inherit;
+            color: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .sort-arrow {
+            font-size: 10px;
+            color: var(--muted);
+        }
+        .trade-button {
+            padding: 6px 10px;
+            font-size: 12px;
+            border-radius: 999px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .trade-buy {
+            background: #16a34a;
+            color: #fff;
+        }
+        .trade-sell {
+            background: #dc2626;
+            color: #fff;
+        }
+        .trade-disabled {
+            background: #e5e7eb;
+            color: #9ca3af;
+            cursor: default;
+        }
+        .trade-message {
+            margin-top: 4px;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container" style="padding: 0; max-width: 1200px;">
+            <div class="header-title">March Madness EV Dashboard</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div style="margin-bottom: 12px; display: flex; gap: 8px; border-bottom: 1px solid var(--border);">
+            <button type="button" id="tab-signals" class="sort-button" style="padding: 8px 12px; border-bottom: 2px solid var(--navy);">
+                Signals
+            </button>
+            <button type="button" id="tab-portfolio" class="sort-button" style="padding: 8px 12px; border-bottom: 2px solid transparent;">
+                Portfolio
+            </button>
+        </div>
+
+        <div id="signals-view">
+        <form method="post">
+            <input type="hidden" name="current_sort_by" value="{{ sort_by }}">
+            <input type="hidden" name="current_sort_dir" value="{{ sort_dir }}">
+            <div class="actions">
+                <button type="submit" name="view" value="all">Show All</button>
+                <button type="submit" name="view" value="signals">Show Signals Only</button>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #e5e7eb;">
+                    <span>Kelly Factor</span>
+                    <input
+                        type="number"
+                        name="kelly_factor"
+                        step="0.01"
+                        value="{{ '{:.2f}'.format(kelly_factor or 0.25) }}"
+                        style="width: 70px; padding: 6px 8px; font-size: 13px;"
+                    >
+                </label>
+                <button type="submit" name="view" value="{{ view or 'all' }}">Calculate</button>
+            </div>
+
+            <div class="summary-bar">
+                <div class="summary-item">
+                    <span class="summary-label">Total LONG contracts</span>
+                    <span class="summary-value">{{ long_contracts }}</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Total SHORT contracts</span>
+                    <span class="summary-value">{{ short_contracts }}</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">MAX tier positions</span>
+                    <span class="summary-value">{{ max_positions }}</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Biggest edge opportunity</span>
+                    <span class="summary-value">
+                        {% if best_edge_value is not none %}
+                            {{ best_edge_team }} ({{ "{:.2f}".format(best_edge_value) }})
+                        {% else %}
+                            —
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="num">
+                                <button class="sort-button" type="submit" name="sort_by" value="rank">
+                                    Rank
+                                    {% if sort_by == 'rank' %}
+                                        <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>
+                                    {% endif %}
+                                </button>
+                            </th>
+                            <th>
+                                <button class="sort-button" type="submit" name="sort_by" value="team">
+                                    Team
+                                    {% if sort_by == 'team' %}
+                                        <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>
+                                    {% endif %}
+                                </button>
+                            </th>
+                            <th class="num">
+                                <button class="sort-button" type="submit" name="sort_by" value="ev">
+                                    EV
+                                    {% if sort_by == 'ev' %}
+                                        <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>
+                                    {% endif %}
+                                </button>
+                            </th>
+                            <th class="num">
+                                <button class="sort-button" type="submit" name="sort_by" value="market_price">
+                                    Market Price
+                                    {% if sort_by == 'market_price' %}
+                                        <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>
+                                    {% endif %}
+                                </button>
+                            </th>
+                            <th class="num">
+                                <button class="sort-button" type="submit" name="sort_by" value="spread">
+                                    Spread
+                                    {% if sort_by == 'spread' %}
+                                        <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>
+                                    {% endif %}
+                                </button>
+                            </th>
+                            <th class="num">
+                                <button class="sort-button" type="submit" name="sort_by" value="edge">
+                                    Edge
+                                    {% if sort_by == 'edge' %}
+                                        <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>
+                                    {% endif %}
+                                </button>
+                            </th>
+                            <th>
+                                <button class="sort-button" type="submit" name="sort_by" value="signal">
+                                    Signal
+                                    {% if sort_by == 'signal' %}
+                                        <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>
+                                    {% endif %}
+                                </button>
+                            </th>
+                            <th>Tier</th>
+                            <th class="num">
+                                <button class="sort-button" type="submit" name="sort_by" value="contracts">
+                                    Contracts
+                                    {% if sort_by == 'contracts' %}
+                                        <span class="sort-arrow">{{ '▲' if sort_dir == 'asc' else '▼' }}</span>
+                                    {% endif %}
+                                </button>
+                            </th>
+                            <th>Trade</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                            <tr class="{% if row.signal == 'LONG' %}row-long{% elif row.signal == 'SHORT' %}row-short{% endif %}">
+                                <td class="num">{{ row.rank }}</td>
+                                <td class="team">{{ row.team }}</td>
+                                <td class="num">{{ "{:.2f}".format(row.ev) }}</td>
+                                <td class="num">
+                                    {% if row.bid is not none and row.ask is not none %}
+                                        {{ "{:.2f}".format(row.bid) }} / {{ "{:.2f}".format(row.ask) }}
+                                    {% elif row.bid is not none %}
+                                        {{ "{:.2f}".format(row.bid) }} /
+                                    {% elif row.ask is not none %}
+                                        / {{ "{:.2f}".format(row.ask) }}
+                                    {% endif %}
+                                </td>
+                                <td class="num">
+                                    {% if row.spread is not none %}
+                                        {{ "{:.2f}".format(row.spread) }}
+                                    {% endif %}
+                                </td>
+                                <td class="num edge">
+                                    {% if row.edge is not none %}
+                                        {{ "{:.2f}".format(row.edge) }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if row.signal == "LONG" %}
+                                        <span class="badge badge-long">LONG</span>
+                                    {% elif row.signal == "SHORT" %}
+                                        <span class="badge badge-short">SHORT</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if row.contracts >= 20 %}
+                                        <span class="tier tier-max">MAX</span>
+                                    {% elif 10 <= row.contracts <= 19 %}
+                                        <span class="tier tier-strong">STRONG</span>
+                                    {% elif 5 <= row.contracts <= 9 %}
+                                        <span class="tier tier-medium">MEDIUM</span>
+                                    {% elif 1 <= row.contracts <= 4 %}
+                                        <span class="tier tier-small">SMALL</span>
+                                    {% endif %}
+                                </td>
+                                <td class="num">
+                                    {{ row.contracts }}
+                                </td>
+                                <td>
+                                    {% if row.signal in ("LONG", "SHORT") and row.bid is not none and row.ask is not none %}
+                                        <div style="display:flex; flex-direction:column; gap:4px;">
+                                            <div style="display:flex; align-items:center; gap:6px;">
+                                                <input
+                                                    type="number"
+                                                    min="1"
+                                                    max="100"
+                                                    value="{{ row.contracts if row.contracts > 0 else 1 }}"
+                                                    data-trade-contracts="{{ row.team }}"
+                                                    style="width: 60px; padding: 4px 6px; font-size: 12px;"
+                                                >
+                                                {% if row.signal == "LONG" %}
+                                                    <button
+                                                        type="button"
+                                                        class="trade-button trade-buy"
+                                                        data-trade-button
+                                                        data-symbol="{{ row.team }}"
+                                                        data-direction="BUY"
+                                                        data-price="{{ row.ask }}"
+                                                    >
+                                                        BUY @ {{ "{:.2f}".format(row.ask) }}
+                                                        {% if row.ask_qty %}
+                                                            (avail: {{ row.ask_qty }})
+                                                        {% endif %}
+                                                    </button>
+                                                {% elif row.signal == "SHORT" %}
+                                                    <button
+                                                        type="button"
+                                                        class="trade-button trade-sell"
+                                                        data-trade-button
+                                                        data-symbol="{{ row.team }}"
+                                                        data-direction="SELL"
+                                                        data-price="{{ row.bid }}"
+                                                    >
+                                                        SELL @ {{ "{:.2f}".format(row.bid) }}
+                                                        {% if row.bid_qty %}
+                                                            (avail: {{ row.bid_qty }})
+                                                        {% endif %}
+                                                    </button>
+                                                {% endif %}
+                                            </div>
+                                            <div class="trade-message" data-trade-message="{{ row.team }}"></div>
+                                        </div>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+        </div>
+
+        <div id="portfolio-view" style="display:none;">
+            <div class="summary-bar" id="portfolio-summary">
+                <div class="summary-item">
+                    <span class="summary-label">Total positions</span>
+                    <span class="summary-value" id="pf-total-positions">0</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Net P&amp;L</span>
+                    <span class="summary-value" id="pf-net-pnl">0.00</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Total long exposure</span>
+                    <span class="summary-value" id="pf-long-exp">0.00</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-label">Total short exposure</span>
+                    <span class="summary-value" id="pf-short-exp">0.00</span>
+                </div>
+            </div>
+
+            <div class="table-wrap" style="margin-top:12px;">
+                <table>
+                    <thead id="pf-positions-head">
+                        <tr>
+                            <th data-pf-sort-key="team">Team</th>
+                            <th class="num" data-pf-sort-key="avg_buy_price">Avg Buy Price</th>
+                            <th class="num" data-pf-sort-key="avg_sell_price">Avg Sell Price</th>
+                            <th class="num" data-pf-sort-key="net_contracts">Net Contracts</th>
+                            <th class="num" data-pf-sort-key="current_ev">Current EV</th>
+                            <th class="num" data-pf-sort-key="unrealized_pnl">Unrealized P&amp;L</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pf-positions-body">
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top:20px; font-size:14px;">Order Log</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Team</th>
+                            <th>Direction</th>
+                            <th class="num">Price</th>
+                            <th class="num">Contracts</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pf-orders-body">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</body>
+<script>
+    (function () {
+        const buttons = document.querySelectorAll('[data-trade-button]');
+        buttons.forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const symbol = btn.getAttribute('data-symbol');
+                const direction = btn.getAttribute('data-direction');
+                const price = parseFloat(btn.getAttribute('data-price'));
+                const qtyInput = document.querySelector(
+                    `[data-trade-contracts="${CSS.escape(symbol)}"]`
+                );
+                const msgEl = document.querySelector(
+                    `[data-trade-message="${CSS.escape(symbol)}"]`
+                );
+
+                if (!qtyInput || !msgEl) {
+                    return;
+                }
+
+                let contracts = parseInt(qtyInput.value, 10);
+                if (Number.isNaN(contracts) || contracts < 1) {
+                    contracts = 1;
+                }
+                if (contracts > 100) {
+                    contracts = 100;
+                }
+                qtyInput.value = contracts;
+
+                msgEl.textContent = 'Sending...';
+                msgEl.style.color = '#64748b';
+
+                try {
+                    const resp = await fetch('{{ url_for("trade") }}', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            symbol,
+                            direction,
+                            price,
+                            contracts,
+                        }),
+                    });
+                    const data = await resp.json();
+                    if (data.status === 'success') {
+                        msgEl.textContent = data.message || 'Order sent.';
+                        msgEl.style.color = '#16a34a';
+                    } else {
+                        msgEl.textContent = data.message || 'Trade failed.';
+                        msgEl.style.color = '#dc2626';
+                    }
+                } catch (err) {
+                    msgEl.textContent = 'Network error placing trade.';
+                    msgEl.style.color = '#dc2626';
+                }
+            });
+        });
+    })();
+
+    (function () {
+        const tabSignals = document.getElementById('tab-signals');
+        const tabPortfolio = document.getElementById('tab-portfolio');
+        const signalsView = document.getElementById('signals-view');
+        const portfolioView = document.getElementById('portfolio-view');
+
+        async function loadPortfolio() {
+            try {
+                const resp = await fetch('{{ url_for("positions") }}');
+                const data = await resp.json();
+                if (data.status !== 'success') {
+                    console.error('Failed to load positions', data);
+                    return;
+                }
+                document.getElementById('pf-total-positions').textContent = data.summary.total_positions;
+                document.getElementById('pf-net-pnl').textContent = data.summary.net_pnl.toFixed(2);
+                document.getElementById('pf-long-exp').textContent = data.summary.total_long_exposure.toFixed(2);
+                document.getElementById('pf-short-exp').textContent = data.summary.total_short_exposure.toFixed(2);
+
+                const posBody = document.getElementById('pf-positions-body');
+                posBody.innerHTML = '';
+                data.positions.forEach((p) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${p.team}</td>
+                        <td class="num">${p.avg_buy_price !== null ? p.avg_buy_price.toFixed(2) : ''}</td>
+                        <td class="num">${p.avg_sell_price !== null ? p.avg_sell_price.toFixed(2) : ''}</td>
+                        <td class="num">${p.net_contracts}</td>
+                        <td class="num">${p.current_ev !== null ? p.current_ev.toFixed(2) : ''}</td>
+                        <td class="num">${p.unrealized_pnl.toFixed(2)}</td>
+                    `;
+                    posBody.appendChild(tr);
+                });
+
+            } catch (e) {
+                console.error('Error loading portfolio', e);
+            }
+        }
+
+        tabSignals.addEventListener('click', () => {
+            signalsView.style.display = '';
+            portfolioView.style.display = 'none';
+            tabSignals.style.borderBottomColor = 'var(--navy)';
+            tabPortfolio.style.borderBottomColor = 'transparent';
+        });
+
+        tabPortfolio.addEventListener('click', () => {
+            signalsView.style.display = 'none';
+            portfolioView.style.display = '';
+            tabSignals.style.borderBottomColor = 'transparent';
+            tabPortfolio.style.borderBottomColor = 'var(--navy)';
+            loadPortfolio();
+        });
+    })();
+
+    (function () {
+        async function loadOrders() {
+            try {
+                const resp = await fetch('{{ url_for("orders") }}');
+                const data = await resp.json();
+                if (data.status !== 'success') {
+                    console.error('Failed to load orders', data);
+                    return;
+                }
+                const ordersBody = document.getElementById('pf-orders-body');
+                ordersBody.innerHTML = '';
+                data.orders.forEach((o) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${o.time || ''}</td>
+                        <td>${o.team}</td>
+                        <td>${o.direction}</td>
+                        <td class="num">${o.price.toFixed(2)}</td>
+                        <td class="num">${o.contracts}</td>
+                        <td>${o.status}</td>
+                    `;
+                    ordersBody.appendChild(tr);
+                });
+            } catch (e) {
+                console.error('Error loading orders', e);
+            }
+        }
+
+        // Load orders whenever portfolio tab is opened
+        const tabPortfolio = document.getElementById('tab-portfolio');
+        tabPortfolio.addEventListener('click', () => {
+            loadOrders();
+        });
+    })();
+
+    (function () {
+        const head = document.getElementById('pf-positions-head');
+        if (!head) return;
+        const tbody = document.getElementById('pf-positions-body');
+        let sortState = { key: null, dir: 'asc' };
+
+        head.addEventListener('click', (e) => {
+            const th = e.target.closest('th[data-pf-sort-key]');
+            if (!th) return;
+            const key = th.getAttribute('data-pf-sort-key');
+            const colIndex = Array.from(th.parentNode.children).indexOf(th);
+
+            if (sortState.key === key) {
+                sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortState.key = key;
+                sortState.dir = key === 'team' ? 'asc' : 'desc';
+            }
+
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            rows.sort((a, b) => {
+                const aText = a.children[colIndex].textContent.trim();
+                const bText = b.children[colIndex].textContent.trim();
+                const aNum = parseFloat(aText);
+                const bNum = parseFloat(bText);
+                let cmp;
+                if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) {
+                    cmp = aNum - bNum;
+                } else {
+                    cmp = aText.localeCompare(bText);
+                }
+                return sortState.dir === 'asc' ? cmp : -cmp;
+            });
+            rows.forEach((r) => tbody.appendChild(r));
+        });
+    })();
+</script>
+</html>
+

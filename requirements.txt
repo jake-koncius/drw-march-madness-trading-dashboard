@@ -1,0 +1,8 @@
+# Direct dependencies (imports across app.py, api.py, config.py, fetch_prices.py, trading_client.py).
+# Werkzeug is pulled in by Flask.
+
+aiohttp>=3.9.0
+certifi>=2024.0.0
+Flask>=3.0.0
+pandas>=2.0.0
+python-dotenv>=1.0.0

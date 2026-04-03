@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+live_prices.json
+fills_log.json
+.DS_Store
+.ipynb_checkpoints/
