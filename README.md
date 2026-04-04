@@ -1,8 +1,8 @@
 # DRW March Madness Trading Bot
 
 A trading dashboard and order execution tool built for DRW's 2026 March Madness 
-futures simulation — a leaderboard-style market where contracts on each of the 
-68 NCAA tournament teams settle between 0 (first round exit) and 64 (champion).
+futures simulation. DRW's Market Madness is a leaderboard-style futures market where contracts on each of the 
+68 NCAA tournament teams settle between 0 (first round exit) and 64 (champion). See event details [here.](https://www.drw.com/market-madness?utm_campaign=&utm_content=8a05e404-c103-4a0b-aef6-cf56e7999f86&utm_source=hootsuite&utm_medium=linkedin&utm_term=drw)
 
 ---
 
@@ -16,16 +16,24 @@ predictor. I manually exported per-round probabilities for all 68 teams into
 these from advancement rates into exit probabilities per round, then computes 
 an expected value (EV) for each team's contract based on the tournament's 
 settlement schedule. EVs are exported to `ev_output.csv` and treated as static 
-fair values — they don't update as the tournament progresses.
+fair values. These values do not update as the tournament progresses. A natural 
+extension would be re-running the model after each round with updated survival 
+probabilities.
 
 ### EV calculation
 
 Each team's EV is a weighted sum of their probability of exiting in each round 
 multiplied by that round's settlement value:
 
-```math
-EV = \sum_{r} P(\text{exit in round } r) \times \text{settlement}(r)
-```
+| Round | Settlement | Weight |
+|-------|-----------|--------|
+| R64 loss | 0 | P(exit R64) |
+| R32 loss | 2 | P(exit R32) |
+| Sweet 16 loss | 4 | P(exit S16) |
+| Elite 8 loss | 8 | P(exit E8) |
+| Final 4 loss | 16 | P(exit F4) |
+| Runner up | 32 | P(exit F2) |
+| Champion | 64 | P(champion) |
 
 ### Signal generation
 
@@ -84,36 +92,15 @@ Also includes `templates/index.html` (dashboard UI), `trading_client.py`
 
 ---
 
-## Setup
-
-1. Clone the repo and `cd` into it
-2. Install dependencies: `pip install -r requirements.txt`
-3. Copy credentials: `cp .env.example .env` and fill in `TOKEN`, `GAME_ID`, 
-   `BASE_URL`
-4. Run in two terminals:
-```bash
-   # Terminal 1 — price feed
-   python3 fetch_prices.py
-   
-   # Terminal 2 — dashboard
-   python3 app.py
-```
-5. Open `http://127.0.0.1:5000`
-
-Make sure `ev_output.csv` is present — generate it by running 
-`March_Madness_Model_2026.ipynb`.
-
----
-
 ## Trading strategy
 
-The core thesis was that tournament markets systematically overprice favorites 
+My core idea was that tournament markets systematically overprice favorites 
 because casual participants pile into big-name teams. The model identified 
 SHORT opportunities on overpriced favorites and LONG opportunities on 
 undervalued mid-tier teams with realistic deep-run potential.
 
-Position sizing uses quarter Kelly — conservative enough to account for model 
-uncertainty while still scaling meaningfully with edge size.
+Position sizing uses quarter Kelly (k = 0.25), though in hindsight the model's 
+edges were strong enough that half or full Kelly would have generated better returns.
 
 ---
 
