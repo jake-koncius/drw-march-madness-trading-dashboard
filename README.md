@@ -1,122 +1,122 @@
 # DRW March Madness Trading Bot
 
-This project is a **Flask dashboard and trading helper** for the DRW March Madness trading simulator. It combines **HAL-derived team probabilities** (exported from the modeling notebook) with **live bid/ask prices** from the DRW API to compute **LONG** and **SHORT** signals, size suggested positions with a **Kelly-style** rule, and **place limit orders** while exposing **positions** and **open orders** via JSON endpoints—all driven by your game credentials in `.env`.
+A trading dashboard and order execution tool built for DRW's 2026 March Madness 
+futures simulation — a leaderboard-style market where contracts on each of the 
+68 NCAA tournament teams settle between 0 (first round exit) and 64 (champion).
 
 ---
 
 ## How it works
 
-### HAL ML probability model
+### Probability model
 
-Team-level survival and championship probabilities come from **HAL** (machine-learning forecasts), provided as `hal probabilities.csv`. The notebook `March_Madness_Model_2026.ipynb` loads those probabilities, aligns them with the tournament **bracket and rounds**, and builds per-team probabilities for each exit stage. That feeds the **expected value (EV)** pipeline. The running web app does **not** train the model; it reads precomputed fair values from **`ev_output.csv`** (produced when you export from the notebook).
+Team advancement probabilities come from HAL, a machine-learning bracket 
+predictor. I manually exported per-round probabilities for all 68 teams into 
+`hal_probabilities.csv`. The notebook `March_Madness_Model_2026.ipynb` converts 
+these from advancement rates into exit probabilities per round, then computes 
+an expected value (EV) for each team's contract based on the tournament's 
+settlement schedule. EVs are exported to `ev_output.csv` and treated as static 
+fair values — they don't update as the tournament progresses.
 
-### EV calculation formula
+### EV calculation
 
-For each team, **EV** is the **expected payout** of the tournament contract under the probability model: a **weighted sum** of the probability of reaching each payout stage multiplied by the **incremental settlement value** for that stage (see the `SETTLEMENT` schedule and EV aggregation in `March_Madness_Model_2026.ipynb`). The result is a single **EV** per team in `ev_output.csv`, which the dashboard uses as fair value when comparing to market prices.
+Each team's EV is a weighted sum of their probability of exiting in each round 
+multiplied by that round's settlement value:
 
-### Kelly criterion sizing
+```math
+EV = \sum_{r} P(\text{exit in round } r) \times \text{settlement}(r)
+```
 
-The dashboard uses a **practical Kelly-inspired scaler** on the active edge (default Kelly factor **0.25**, adjustable in the UI):
+### Signal generation
 
-- Let \(f = |{\text{edge}}| / \text{EV}\) (with a guard when EV is zero).
-- **Suggested contracts** = `round(f * kelly_factor * 100)`, then clamped to **`[0, 100]`**.
+The dashboard compares each team's EV against live bid/ask prices from the 
+DRW API:
 
-So larger edges relative to EV produce larger suggested sizes, scaled by the Kelly factor, with a hard cap at 100 contracts.
+- **LONG edge** = EV − ask (contract is underpriced)
+- **SHORT edge** = bid − EV (contract is overpriced)
 
-### Live price feed from the DRW API
+A signal is generated when edge exceeds 0.5. If both directions qualify, 
+the larger edge wins.
 
-The script **`fetch_prices.py`** polls the DRW **order books** endpoint, derives **best bid**, **best ask**, **mid**, and sizes, maps API **display symbols** to dashboard team names (see `config.py`), and writes **`live_prices.json`**. The Flask app reads that file on each request so the signal grid stays aligned with the simulator without blocking the UI on every refresh.
+### Position sizing
+
+Uses quarter Kelly to size positions:
+
+```math
+f = \frac{|\text{edge}|}{EV}
+```
+```math
+\text{contracts} = \text{round}(f \times \text{kelly\_factor} \times 100), \quad \text{capped at } 100
+
+```
+<br>
+Default kelly_factor is 0.25, adjustable in the UI.
+
+### Live prices
+
+`fetch_prices.py` polls the DRW order books endpoint every 60 seconds, 
+maps API team symbols to model names, and writes `live_prices.json`. 
+The Flask app reads this file on each request.
 
 ---
 
 ## Tech stack
 
-- **Python** — runtime and notebooks  
-- **Flask** — web UI and JSON routes (`/trade`, `/positions`, `/orders`)  
-- **aiohttp** — async HTTP to the DRW REST API (order books, orders, portfolio helpers)  
-- **pandas** — loading `ev_output.csv` and EV lookups  
-- **numpy** — used in the **March Madness model notebook** and listed in `requirements.txt` as part of the scientific stack  
+- **Python** — core language
+- **Flask** — web dashboard and trade execution endpoints
+- **aiohttp** — async HTTP calls to the DRW API
+- **pandas** — data loading and EV lookups
+- **python-dotenv** — credential management
 
 ---
 
-## Project structure (main modules)
+## Project structure
 
 | File | Role |
 |------|------|
-| **`config.py`** | **Environment variables** (`TOKEN`, `GAME_ID`, `BASE_URL`), **paths** (`ev_output.csv`, `live_prices.json`), and **dashboard ↔ API name maps** for team symbols. |
-| **`api.py`** | **DRW HTTP helpers**: order books, live price snapshots, **place limit orders**, **portfolio summary**, **open orders**; async helpers and `run_async` for Flask. |
-| **`app.py`** | **Flask routes** and **dashboard logic**: load EV and live prices, compute signals and suggested contracts, serve `/` and JSON endpoints. |
-| **`fetch_prices.py`** | **Standalone** loop that refreshes **`live_prices.json`** from the API (run alongside the web app). |
+| `config.py` | Environment variables, file paths, API↔model name mappings |
+| `api.py` | DRW API helpers: order books, place orders, positions, open orders |
+| `app.py` | Flask routes, signal computation, dashboard logic |
+| `fetch_prices.py` | Standalone price polling loop |
 
-Supporting pieces include `templates/` (HTML UI), `trading_client.py` (simulator client), `ev_output.csv` (model output), and notebooks for research and HAL/EV generation.
+Also includes `templates/index.html` (dashboard UI), `trading_client.py` 
+(DRW-provided websocket client), and the modeling notebook.
 
 ---
 
 ## Setup
 
-1. **Clone** this repository and `cd` into the project directory.
+1. Clone the repo and `cd` into it
+2. Install dependencies: `pip install -r requirements.txt`
+3. Copy credentials: `cp .env.example .env` and fill in `TOKEN`, `GAME_ID`, 
+   `BASE_URL`
+4. Run in two terminals:
+```bash
+   # Terminal 1 — price feed
+   python3 fetch_prices.py
+   
+   # Terminal 2 — dashboard
+   python3 app.py
+```
+5. Open `http://127.0.0.1:5000`
 
-2. **Install dependencies**
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Configure credentials**
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Edit **`.env`** and set **`TOKEN`** (Bearer JWT), **`GAME_ID`**, and **`BASE_URL`** (e.g. `https://games.drw.com`).
-
-4. **Run two processes** (in separate terminals):
-
-   - Terminal 1 — live price polling (updates `live_prices.json` about every 60 seconds):
-
-     ```bash
-     python3 fetch_prices.py
-     ```
-
-   - Terminal 2 — web app:
-
-     ```bash
-     python3 app.py
-     ```
-
-5. Open the dashboard in your browser: **http://127.0.0.1:5000**
-
-6. Ensure **`ev_output.csv`** is present and current (export from `March_Madness_Model_2026.ipynb` or your pipeline after updating HAL probabilities).
+Make sure `ev_output.csv` is present — generate it by running 
+`March_Madness_Model_2026.ipynb`.
 
 ---
 
 ## Trading strategy
 
-**EV** for each team comes from **`ev_output.csv`** (model fair value in contract units). The app compares EV to **executable** prices from **`live_prices.json`**:
+The core thesis was that tournament markets systematically overprice favorites 
+because casual participants pile into big-name teams. The model identified 
+SHORT opportunities on overpriced favorites and LONG opportunities on 
+undervalued mid-tier teams with realistic deep-run potential.
 
-- **LONG edge** = `EV − ask` (buying below fair value).  
-- **SHORT edge** = `bid − EV` (selling above fair value).
-
-**Signal rules:**
-
-- **LONG** if `long_edge > 0.5` and (`short_edge` is missing **or** `long_edge >= short_edge`).  
-- **SHORT** else if `short_edge > 0.5`.
-
-So both directions require a **minimum edge of 0.5** in the same units as EV. When both edges qualify, the LONG branch wins if it is at least as large as the short edge.
-
-**Kelly sizing** (when a signal is active and edge is set):
-
-- \(f = |\text{edge}| / \text{EV}\)  
-- **contracts** = `round(f * kelly_factor * 100)`, clamped to **0–100** (default `kelly_factor = 0.25` in the UI).
+Position sizing uses quarter Kelly — conservative enough to account for model 
+uncertainty while still scaling meaningfully with edge size.
 
 ---
 
 ## Screenshots
 
-Add images under `docs/screenshots/` (or the repo root) and point these links at your files:
-
-![Dashboard — signals table](docs/screenshots/dashboard.png)
-
-![Portfolio or positions view](docs/screenshots/positions.png)
-
-![Orders / API sample](docs/screenshots/orders.png)
+*Coming soon*
