@@ -32,7 +32,7 @@ TRADE_CONTRACTS_MAX = 100
 
 
 def load_team_data() -> pd.DataFrame:
-    """Load EV table from disk and drop rows missing team or EV."""
+    """Load EV table from csv and drop rows missing team or EV."""
     df = pd.read_csv(DATA_PATH)
     df = df.copy()
     df["EV"] = pd.to_numeric(df["EV"], errors="coerce")
